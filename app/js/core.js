@@ -122,6 +122,8 @@
       d.downPayment = Number(d.downPayment) || 0;
       // 收款比例：合同约定的「每期按营收百分比」，只作记录，不参与任何金额计算
       d.collectRate = Number(d.collectRate != null ? d.collectRate : d.shareRate) || 0;
+      // 币值：出厂记录时确认的「本场地币值」，非必填、自由填写，只作记录
+      d.coinValue = String(d.coinValue == null ? '' : d.coinValue).trim().slice(0, 40);
       // 授权时长单位为「天」，1~30 天；老数据按原到期日反推等价天数，保证到期日不变
       if (d.authDays == null || !(Number(d.authDays) > 0)) {
         const span = d.authStart && d.authEnd ? daysBetween(d.authStart, d.authEnd) : null;
@@ -424,6 +426,7 @@
         totalAmount: totalPart,
         downPayment: downPart,
         collectRate: Number(form.collectRate != null ? form.collectRate : form.shareRate) || 0,
+        coinValue: String(form.coinValue == null ? '' : form.coinValue).trim().slice(0, 40),
         received: isShare ? 0 : downPart,
         authDays,
         authStart: shipDate,

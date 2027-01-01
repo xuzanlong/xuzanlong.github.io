@@ -94,6 +94,7 @@
       <div class="srow"><span class="k">日&nbsp;&nbsp;&nbsp;&nbsp;期：</span><span class="v">${esc(C.fmtD(dev.shipDate))}</span></div>
       <div class="srow"><span class="k">送货地址：</span><span class="v">${esc(dev.carrier)}</span></div>
       <div class="srow"><span class="k">授权到期：</span><span class="v">${esc(C.fmtD(dev.authEnd))}</span></div>
+      ${dev.coinValue ? `<div class="srow"><span class="k">币&nbsp;&nbsp;&nbsp;&nbsp;值：</span><span class="v">${esc(dev.coinValue)}</span></div>` : ''}
       ${dev.note ? `<div class="srow"><span class="k">备&nbsp;&nbsp;&nbsp;&nbsp;注：</span><span class="v">${esc(dev.note)}</span></div>` : ''}
       <div class="icons">
         <div class="ic">${ICONS.fragile}<span>小心轻放</span></div>
@@ -217,6 +218,7 @@
         <div class="field grp-inst"><label>设备总款（元）</label><input class="input" type="number" inputmode="decimal" id="f_total" value="${d.totalAmount != null ? d.totalAmount : ''}"></div>
         <div class="field grp-inst"><label>首付款（元）</label><input class="input" type="number" inputmode="decimal" id="f_down" value="${d.downPayment != null ? d.downPayment : ''}" ${isEdit ? 'disabled' : ''}></div>
         <div class="field"><label>收款比例（占营收 %）</label><input class="input" type="number" inputmode="decimal" id="f_collectRate" value="${d.collectRate || ''}" placeholder="合同约定，仅记录"></div>
+        <div class="field"><label>币值（本场地，选填）</label><input class="input" id="f_coinValue" maxlength="40" value="${esc(d.coinValue || '')}" placeholder="如：1币=1元 / 1000分"></div>
         <div class="field"><label>授权时长（天 1-30） <i class="req">*</i></label><input class="input" type="number" inputmode="numeric" min="1" max="30" id="f_authDays" value="${d.authDays || S.db.meta.defaultAuthDays}"></div>
         <div class="field"><label>提醒周期（提前天数 1-10）</label><input class="input" type="number" inputmode="numeric" min="1" max="10" id="f_remindDays" value="${d.remindDays || S.db.meta.defaultRemindDays}"></div>
         <div class="field span2"><label>备注</label><textarea class="input" id="f_note" placeholder="只写影响履约的内容：赠品、改装、维保">${esc(d.note || '')}</textarea></div>
@@ -301,6 +303,7 @@
             downPayment: Number(val('#f_down')) || 0,
             shareRate: 0,
             collectRate: Number(val('#f_collectRate')) || 0,
+            coinValue: val('#f_coinValue'),
             authDays: Number(val('#f_authDays')),
             remindDays: Number(val('#f_remindDays'))
           };
@@ -334,6 +337,7 @@
             dev.mode = mode;
             dev.totalAmount = mode === C.MODE.INST ? form.totalAmount : 0;
             dev.collectRate = form.collectRate;
+            dev.coinValue = form.coinValue;
             dev.authDays = form.authDays;
             dev.authEnd = C.authEndFrom(dev.authStart || form.shipDate, form.authDays);
             dev.remindDays = form.remindDays;
@@ -382,7 +386,7 @@
         </div>
         <div class="form-grid mt12">
           <div class="field"><label>结算日期</label><input class="input" type="date" id="s_date" value="${today()}"></div>
-          <div class="field"><label>${isShare ? '本次实际到账（元）' : '本次收款（元）'}</label><input class="input" type="number" inputmode="decimal" id="s_amount" value="${isShare ? '' : rem}" placeholder="0"></div>
+          <div class="field"><label>${isShare ? '本次实际到账（元）' : '本次收款（元）'}</label><input class="input" type="number" inputmode="decimal" id="s_amount" value="" placeholder="留空不算结算，请填金额"></div>
           <div class="field"><label>备注</label><input class="input" id="s_note" placeholder="如：微信转账"></div>
         </div>
         <p class="hintline mt12" id="s_preview"></p>
@@ -399,17 +403,22 @@
         const amountEl = $('#s_amount', m);
         const preview = () => {
           const dt = $('#s_date', m).value || today();
-          const amt = amountEl ? Math.max(0, Number(amountEl.value) || 0) : 0;
+          const rawAmt = amountEl ? String(amountEl.value).trim() : '';
+          const amt = Math.max(0, Number(rawAmt) || 0);
           const receivedAfter = C.round2(dev.received + amt);
           const remAfter = isShare ? 0 : Math.max(0, C.round2(dev.totalAmount - receivedAfter));
           const newEnd = C.authEndFrom(dt, dev.authDays);
           let t = alreadyAuth
             ? `本次已授权，授权期不变：${C.fmtD(dev.authStart)} 至 ${C.fmtD(dev.authEnd)}（结算只记收款，不再重算）`
             : `结算后授权：${dt} 至 ${newEnd}（重新计时，不叠加）`;
-          if (isShare) t += `｜本次到账 ${money(amt)}，累计实收 ${money(receivedAfter)}`;
+          if (rawAmt === '') {
+            t += isShare
+              ? '｜请填写本次实际到账金额（确实为 0 请点下方"按 0 元结算"）'
+              : `｜请填写本次收款金额；待收 ${money(rem)}，确实没收钱请点下方"按 0 元结算"`;
+          } else if (isShare) t += `｜本次到账 ${money(amt)}，累计实收 ${money(receivedAfter)}`;
           else t += `｜本次收款 ${money(amt)}，累计已收 ${money(receivedAfter)}，待收 ${money(remAfter)}`;
-          if (amt === 0) t += `｜本期按 0 元结算，余款保留`;
-          if (!isShare && remAfter === 0 && !dev.calculatorSent) t += `｜货款收齐，转入"待寄授权计算器"`;
+          if (rawAmt !== '' && amt === 0) t += `｜本期按 0 元结算，余款保留`;
+          if (!isShare && rawAmt !== '' && remAfter === 0 && !dev.calculatorSent) t += `｜货款收齐，转入"待寄授权计算器"`;
           $('#s_preview', m).textContent = t;
         };
         if (amountEl) amountEl.addEventListener('input', preview);
@@ -423,6 +432,9 @@
         $('#s_ok', m).addEventListener('click', () => {
           const err = t => { const b = $('#s_err', m); b.textContent = t; b.classList.add('on'); };
           const dt = $('#s_date', m).value || today();
+          if (amountEl && String(amountEl.value).trim() === '') {
+            return err('请填写本次' + (isShare ? '实际到账' : '收款') + '金额；确实没收钱，请点"本期未收到（按 0 元结算）"');
+          }
           const amt = amountEl ? Number(amountEl.value) || 0 : 0;
           if (amt < 0) return err('收款金额不能为负');
           if (!isShare && amt > rem) return err('本次收款不能超过待收余款 ' + money(rem));
@@ -557,6 +569,7 @@
           <div class="ir"><span>送货承运</span><span>${esc(dev.carrier || '—')}</span></div>
           <div class="ir"><span>分成模式</span><span>${dev.mode}</span></div>
           ${dev.collectRate > 0 ? `<div class="ir"><span>收款比例</span><span>合同约定 ${dev.collectRate}%（占营收，仅记录）</span></div>` : ''}
+          ${dev.coinValue ? `<div class="ir"><span>币值</span><span>${esc(dev.coinValue)}<span class="note">（本场地，出厂记录时确认）</span></span></div>` : ''}
           ${dev.mode === C.MODE.INST ? `
           <div class="ir"><span>设备总款</span><span>${money(dev.totalAmount)}</span></div>
           <div class="ir"><span>首付款</span><span>${money(dev.downPayment)}</span></div>
@@ -1129,14 +1142,14 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
 
-  const LEDGER_HEADERS = ['出库单号', '出货日期', '客户名称', '联系人', '联系电话', '机器名称', '机器编号', '数量（件）', '件号',
+  const LEDGER_HEADERS = ['出库单号', '出货日期', '客户名称', '联系人', '联系电话', '机器名称', '机器编号', '币值', '数量（件）', '件号',
     '目的地址（省）', '目的地址（市）', '详细地址', '送货方式与承运', '分成模式', '设备总款', '首付款', '已收金额', '待收余款',
     '收款比例（%）', '授权时长（天）', '授权起始日', '授权到期日', '提醒周期（天）', '下次提醒日', '状态',
     '本次结算', '最近授权日', '计算器寄出日期', '备注'];
 
   function ledgerRow(d) {
     const rem = C.remaining(d);
-    return [d.orderNo, d.shipDate, d.customer, d.contact, d.phone, d.machineName, d.machineNo, d.qty, d.pieceIndex,
+    return [d.orderNo, d.shipDate, d.customer, d.contact, d.phone, d.machineName, d.machineNo, d.coinValue || '', d.qty, d.pieceIndex,
       d.destProvince, d.destCity, d.destAddr, d.carrier, d.mode, d.mode === C.MODE.INST ? d.totalAmount : '',
       d.mode === C.MODE.INST ? d.downPayment : '', d.received, d.mode === C.MODE.INST ? rem : '',
       d.collectRate || '', d.authDays, d.authStart, d.authEnd, d.remindDays, C.remindDate(d),
@@ -1232,7 +1245,7 @@
           const base = {
             orderNo: get(r, '出库单号') || C.nextOrderNo(S.db, shipDate),
             shipDate, customer: get(r, '客户名称'), contact: get(r, '联系人'), phone: get(r, '联系电话'),
-            machineName: get(r, '机器名称'), machineNo, qty: num(r, '数量（件）') || 1, pieceIndex: num(r, '件号') || 1,
+            machineName: get(r, '机器名称'), machineNo, coinValue: get(r, '币值'), qty: num(r, '数量（件）') || 1, pieceIndex: num(r, '件号') || 1,
             destProvince: get(r, '目的地址（省）'), destCity: get(r, '目的地址（市）'), destAddr: get(r, '详细地址'),
             carrier: get(r, '送货方式与承运'), note: get(r, '备注'),
             mode: get(r, '分成模式') === C.MODE.SHARE ? C.MODE.SHARE : C.MODE.INST,

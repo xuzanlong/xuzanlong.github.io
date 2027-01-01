@@ -1,13 +1,14 @@
 /* 离线缓存：iPhone 加到主屏幕后断网也能打开
  * 注意：线上版没有 vendor/xlsx 文件，缓存清单不能包含它，否则 install 整体失败。
  */
-const CACHE = 'yh-device-registry-v3';
+const CACHE = 'yh-device-registry-v4';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './js/core.js',
   './js/app.js',
+  './js/autosync.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
