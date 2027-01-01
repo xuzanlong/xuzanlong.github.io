@@ -985,40 +985,46 @@
       </div>
 
       <div class="card">
-        <div class="card-pad" style="border-bottom:1px solid var(--line)"><b>云同步（Supabase）</b></div>
+        <div class="card-pad" style="border-bottom:1px solid var(--line)"><b>云同步</b></div>
         <div style="padding:12px 14px">
-          <p class="note">填 Supabase 项目的地址与 API key，就能在手机和电脑之间"上传/下载"同一份数据。没网时照常用本地数据，联网后再点一下同步。<br>
-          key 用 Settings → API Keys 里的 <b>Publishable key</b>（<span class="mono">sb_publishable_…</span>，可公开，低权限）；老项目也可以填旧版 <span class="mono">anon</span>（<span class="mono">eyJ</span> 开头）。两种都支持。<br>
-          需要的表结构（SQL，在 Supabase SQL Editor 里执行一次）：<br>
-          <span class="mono" style="word-break:break-all">create table if not exists registry (id text primary key, payload jsonb not null, updated_at timestamptz default now());<br>
-          alter table registry enable row level security;<br>
-          create policy "registry anon all" on registry for all using (true) with check (true);</span></p>
-          <div class="field mt12"><label>项目地址（Project URL）</label>
-            <input class="input" id="cloud_base" value="${esc(cloud.baseUrl || '')}" placeholder="https://xxxx.supabase.co"></div>
-          <div class="field mt12"><label>API key（Publishable key，或旧版 anon）</label>
-            <input class="input" id="cloud_key" value="${esc(cloud.anonKey || '')}" placeholder="sb_publishable_... 或 eyJhbGciOi..."></div>
-          <div class="form-grid mt12">
-            <div class="field"><label>表名</label><input class="input" id="cloud_table" value="${esc(cloud.table || 'registry')}" placeholder="registry"></div>
-            <div class="field"><label>行 id</label><input class="input" id="cloud_row" value="${esc(cloud.rowId || 'main')}" placeholder="main"></div>
-          </div>
+          <p class="note">已内置云端（${esc((cloud.baseUrl || '').replace(/^https?:\/\//, '').replace(/\.supabase\.co$/, '')) || '未配置'}）——电脑和手机共用同一份数据，不需要再填任何东西。<br>
+          自动同步：本机保存后 10 秒自动上传；打开时若云端更新、且本机自上次同步后没改动，就自动下载。两边都改过会先问你用哪一份。</p>
           <div class="btn-row mt12">
-            <button class="btn soft grow" data-act="cloudSave">保存配置</button>
             <button class="btn soft grow" data-act="cloudUp">上传本机数据</button>
             <button class="btn grow" data-act="cloudDown">下载云端数据</button>
-          </div>
-          <div class="btn-row mt8">
-            <button class="btn soft grow" data-act="cloudReset">恢复内置默认云端</button>
-            <button class="btn soft grow" data-act="cloudClear">清空并停用云同步</button>
           </div>
           <p class="note mt8">${lastSync.at
             ? `上次${lastSync.mode === 'push' ? '上传' : '下载'}：${esc(new Date(lastSync.at).toLocaleString('zh-CN'))}`
             : '尚未同步过'}</p>
-          <details class="mt8"><summary class="note">用自建小接口（不用 Supabase）</summary>
-            <div class="field mt12"><label>同步地址（URL）</label>
-              <input class="input" id="cloud_url" value="${esc(cloud.url || '')}" placeholder="https://你的域名/api/device-data"></div>
-            <div class="field mt12"><label>访问令牌（可选，Bearer）</label>
-              <input class="input" id="cloud_token" value="${esc(cloud.token || '')}" placeholder="留空则不发送"></div>
-            <p class="note mt8">接口约定：GET 返回 <span class="mono">{ "data": {…} }</span>，PUT 接收同样结构并覆盖保存。填了这个地址就按自建接口走，不填则走上面的 Supabase。</p>
+
+          <details class="mt12"><summary class="note">高级设置（地址 / key / 表结构 · 一般不需要动）</summary>
+            <p class="note mt8">key 用 Settings → API Keys 里的 <b>Publishable key</b>（<span class="mono">sb_publishable_…</span>，可公开，低权限）；老项目也可以填旧版 <span class="mono">anon</span>（<span class="mono">eyJ</span> 开头）。两种都支持。<br>
+            表结构（SQL，在 Supabase SQL Editor 里执行一次）：<br>
+            <span class="mono" style="word-break:break-all">create table if not exists registry (id text primary key, payload jsonb not null, updated_at timestamptz default now());<br>
+            alter table registry enable row level security;<br>
+            create policy "registry anon all" on registry for all using (true) with check (true);<br>
+            grant usage on schema public to anon;<br>
+            grant select, insert, update, delete on public.registry to anon;</span></p>
+            <div class="field mt12"><label>项目地址（Project URL）</label>
+              <input class="input" id="cloud_base" value="${esc(cloud.baseUrl || '')}" placeholder="https://xxxx.supabase.co"></div>
+            <div class="field mt12"><label>API key（Publishable key，或旧版 anon）</label>
+              <input class="input" id="cloud_key" value="${esc(cloud.anonKey || '')}" placeholder="sb_publishable_... 或 eyJhbGciOi..."></div>
+            <div class="form-grid mt12">
+              <div class="field"><label>表名</label><input class="input" id="cloud_table" value="${esc(cloud.table || 'registry')}" placeholder="registry"></div>
+              <div class="field"><label>行 id</label><input class="input" id="cloud_row" value="${esc(cloud.rowId || 'main')}" placeholder="main"></div>
+            </div>
+            <div class="btn-row mt12">
+              <button class="btn soft grow" data-act="cloudSave">保存配置</button>
+              <button class="btn soft grow" data-act="cloudReset">恢复内置默认云端</button>
+              <button class="btn soft grow" data-act="cloudClear">清空并停用云同步</button>
+            </div>
+            <details class="mt8"><summary class="note">用自建小接口（不用 Supabase）</summary>
+              <div class="field mt12"><label>同步地址（URL）</label>
+                <input class="input" id="cloud_url" value="${esc(cloud.url || '')}" placeholder="https://你的域名/api/device-data"></div>
+              <div class="field mt12"><label>访问令牌（可选，Bearer）</label>
+                <input class="input" id="cloud_token" value="${esc(cloud.token || '')}" placeholder="留空则不发送"></div>
+              <p class="note mt8">接口约定：GET 返回 <span class="mono">{ "data": {…} }</span>，PUT 接收同样结构并覆盖保存。填了这个地址就按自建接口走，不填则走上面的 Supabase。</p>
+            </details>
           </details>
         </div>
       </div>
