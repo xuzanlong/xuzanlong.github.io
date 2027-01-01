@@ -105,12 +105,16 @@
   }
 
   /* ---------- 上传 ---------- */
+  function off() { return window.YH_AUTOSYNC_OFF === true; }
+
   function schedule(delay) {
+    if (off()) return;
     if (pendingTimer) clearTimeout(pendingTimer);
     pendingTimer = setTimeout(() => { pendingTimer = null; pushNow(); }, delay == null ? PUSH_DELAY : delay);
   }
 
   async function pushNow() {
+    if (off()) return;
     if (pushing || !C.Cloud.enabled()) return;
     const ls = localState();
     if (!ls.db) return;
@@ -189,6 +193,7 @@
 
   /* ---------- 启动检查 ---------- */
   async function bootstrap() {
+    if (off()) return;
     if (!C.Cloud.enabled()) return;
     if (pendingTimer || pushing) return;          // 本机有待上传改动，先不做下载判断
     const ls = localState();
@@ -241,6 +246,8 @@
 
   function init() {
     if (booted) return;
+    // ?nosync=1：自动化测试/调试时彻底关掉自动同步，避免写脏真实云端
+    if (/[?&]nosync=1/.test(location.search)) { window.YH_AUTOSYNC_OFF = true; return; }
     booted = true;
     showNotice();
     startPoll();

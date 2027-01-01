@@ -1006,6 +1006,10 @@
             <button class="btn soft grow" data-act="cloudUp">上传本机数据</button>
             <button class="btn grow" data-act="cloudDown">下载云端数据</button>
           </div>
+          <div class="btn-row mt8">
+            <button class="btn soft grow" data-act="cloudReset">恢复内置默认云端</button>
+            <button class="btn soft grow" data-act="cloudClear">清空并停用云同步</button>
+          </div>
           <p class="note mt8">${lastSync.at
             ? `上次${lastSync.mode === 'push' ? '上传' : '下载'}：${esc(new Date(lastSync.at).toLocaleString('zh-CN'))}`
             : '尚未同步过'}</p>
@@ -1069,6 +1073,8 @@
       if (a === 'saveMeta') return saveMeta();
       if (a === 'clearAll') return clearAll();
       if (a === 'cloudSave') return cloudSave();
+      if (a === 'cloudReset') return cloudReset();
+      if (a === 'cloudClear') return cloudClear();
       if (a === 'cloudUp') return cloudUp();
       if (a === 'cloudDown') return cloudDown();
       if (a === 'clearSnaps') return clearSnaps();
@@ -1326,6 +1332,19 @@
     C.saveDB(S.db); render(); toast('设置已保存');
   }
 
+  function cloudReset() {
+    // 清掉本机自存的配置，回落到程序内置的默认云端
+    C.Cloud.setCfg({});
+    toast('已恢复内置默认云端');
+    render();
+  }
+
+  function cloudClear() {
+    C.Cloud.setCfg({ baseUrl: '', anonKey: '', table: 'registry', rowId: 'main' });
+    toast('已停用云同步（数据只留在本机）');
+    render();
+  }
+
   function cloudSave() {
     const c = C.Cloud.cfg();
     c.baseUrl = ($('#cloud_base') ? $('#cloud_base').value : '').trim();
@@ -1340,8 +1359,7 @@
   }
 
   async function cloudUp() {
-    if (!C.Cloud.enabled()) { toast('请先填写 Supabase 项目地址，或自建接口地址'); return; }
-    toast('正在上传…');
+    if (!C.Cloud.enabled()) { toast('请先填写 Supabase 项目地址，或自建接口地址'); return; }    toast('正在上传…');
     try {
       await C.Cloud.push(S.db);
       toast('已上传到云端');

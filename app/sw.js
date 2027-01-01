@@ -1,7 +1,7 @@
 /* 离线缓存：iPhone 加到主屏幕后断网也能打开
  * 注意：线上版没有 vendor/xlsx 文件，缓存清单不能包含它，否则 install 整体失败。
  */
-const CACHE = 'yh-device-registry-v4';
+const CACHE = 'yh-device-registry-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -44,6 +44,21 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   const isCdn = CDN.indexOf(url.href) >= 0;
   if (url.origin !== location.origin && !isCdn) return;
+  // 站内文件（html/js/css）走「先联网取最新、取不到再用缓存」，
+  // 否则手机/iPad 会一直跑旧版本，改了代码也看不到更新。
+  if (url.origin === location.origin) {
+    e.respondWith(
+      fetch(e.request).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+        return res;
+      }).catch(() =>
+        caches.match(e.request).then(hit => hit || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
+      )
+    );
+    return;
+  }
+  // CDN 资源（xlsx / html2canvas / jspdf）保持缓存优先，省流量也稳
   e.respondWith(
     caches.match(e.request).then(hit => {
       if (hit) return hit;
