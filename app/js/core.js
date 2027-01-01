@@ -703,12 +703,12 @@
     },
     _supaHeaders() {
       const c = this.cfg();
-      const key = String(c.anonKey || '');
-      return {
-        apikey: key,
-        Authorization: 'Bearer ' + key,
-        'Content-Type': 'application/json'
-      };
+      const key = String(c.anonKey || '').trim();
+      const h = { apikey: key, 'Content-Type': 'application/json' };
+      // 新版 publishable / secret key（sb_ 开头）不是 JWT，只能放 apikey 头；
+      // 旧版 anon（eyJ 开头的 JWT）还要带 Authorization。
+      if (!/^sb_/.test(key)) h.Authorization = 'Bearer ' + key;
+      return h;
     },
     /** 上传整份数据（覆盖同名行） */
     async push(db) {

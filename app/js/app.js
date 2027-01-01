@@ -987,15 +987,16 @@
       <div class="card">
         <div class="card-pad" style="border-bottom:1px solid var(--line)"><b>云同步（Supabase）</b></div>
         <div style="padding:12px 14px">
-          <p class="note">填 Supabase 项目的地址与 anon key，就能在手机和电脑之间"上传/下载"同一份数据。没网时照常用本地数据，联网后再点一下同步。<br>
+          <p class="note">填 Supabase 项目的地址与 API key，就能在手机和电脑之间"上传/下载"同一份数据。没网时照常用本地数据，联网后再点一下同步。<br>
+          key 用 Settings → API Keys 里的 <b>Publishable key</b>（<span class="mono">sb_publishable_…</span>，可公开，低权限）；老项目也可以填旧版 <span class="mono">anon</span>（<span class="mono">eyJ</span> 开头）。两种都支持。<br>
           需要的表结构（SQL，在 Supabase SQL Editor 里执行一次）：<br>
           <span class="mono" style="word-break:break-all">create table if not exists registry (id text primary key, payload jsonb not null, updated_at timestamptz default now());<br>
           alter table registry enable row level security;<br>
           create policy "registry anon all" on registry for all using (true) with check (true);</span></p>
           <div class="field mt12"><label>项目地址（Project URL）</label>
             <input class="input" id="cloud_base" value="${esc(cloud.baseUrl || '')}" placeholder="https://xxxx.supabase.co"></div>
-          <div class="field mt12"><label>anon public key</label>
-            <input class="input" id="cloud_key" value="${esc(cloud.anonKey || '')}" placeholder="eyJhbGciOi..."></div>
+          <div class="field mt12"><label>API key（Publishable key，或旧版 anon）</label>
+            <input class="input" id="cloud_key" value="${esc(cloud.anonKey || '')}" placeholder="sb_publishable_... 或 eyJhbGciOi..."></div>
           <div class="form-grid mt12">
             <div class="field"><label>表名</label><input class="input" id="cloud_table" value="${esc(cloud.table || 'registry')}" placeholder="registry"></div>
             <div class="field"><label>行 id</label><input class="input" id="cloud_row" value="${esc(cloud.rowId || 'main')}" placeholder="main"></div>
