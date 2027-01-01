@@ -678,10 +678,24 @@
 
   // ---------------- 云端同步（Supabase REST / 自建小接口） ----------------
   const CLOUD_LAST_KEY = 'yh_device_registry_cloud_last';
+  // 内置默认云端（publishable key 本来就是可公开的低权限钥匙，靠 RLS 兜底）
+  // 想关掉云同步：把设置页的项目地址清空后保存即可。
+  const CLOUD_DEFAULT = {
+    baseUrl: 'https://xgumsqjfuwiebfbkaffe.supabase.co',
+    anonKey: 'sb_publishable_4jLHiJ1X2ucUpL3SPwRkqw_b10fOYLo',
+    table: 'registry',
+    rowId: 'main'
+  };
 
   const Cloud = {
     cfg() {
-      try { return JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}'); } catch (e) { return {}; }
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+      const c = Object.assign({}, CLOUD_DEFAULT, saved);
+      c.baseUrl = String(c.baseUrl || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+      c.table = String(c.table || 'registry').trim() || 'registry';
+      c.rowId = String(c.rowId || 'main').trim() || 'main';
+      return c;
     },
     setCfg(c) {
       localStorage.setItem(CLOUD_KEY, JSON.stringify(c || {}));
