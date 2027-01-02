@@ -489,6 +489,8 @@
    */
   function settle(db, dev, input) {
     const date = input.date || todayStr();
+    // 授权起始日可与结算日不同：补录时结算日按真实收款日记、授权按当时实际授权日记
+    const authStart = input.authStart || date;
     const isShare = dev.mode === MODE.SHARE;
     const amount = Math.max(0, round2(input.amount));
     const remBefore = remaining(dev);
@@ -503,9 +505,9 @@
 
     dev.received = round2((Number(dev.received) || 0) + amount);
     if (!alreadyAuthorized) {
-      dev.authStart = date;
-      dev.authEnd = authEndFrom(date, dev.authDays);
-      dev.lastAuthDate = date;
+      dev.authStart = authStart;
+      dev.authEnd = authEndFrom(authStart, dev.authDays);
+      dev.lastAuthDate = authStart;
     }
     // 结算即完成本期的「授权 + 收款」，未收款标记清掉
     dev.authOnlyPending = false;

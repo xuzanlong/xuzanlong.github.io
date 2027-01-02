@@ -416,13 +416,15 @@
           <div class="ir"><span>当前授权</span><span>${esc(C.fmtD(dev.authStart))} 至 ${esc(C.fmtD(dev.authEnd))}</span></div>
           <div class="ir"><span>本次授权</span><span>${alreadyAuth
             ? `<b style="color:#dc2626">已授权（${esc(C.fmtD(dev.lastAuthDate || dev.authStart))} 打码，本期不再重算）</b>`
-            : '尚未授权——结算会一并授权，按结算日重新计时'}</span></div>
+            : '尚未授权——结算会一并授权，按下面填的授权起始日重新计时'}</span></div>
         </div>
         <div class="form-grid mt12">
-          <div class="field"><label>结算日期</label><input class="input" type="date" id="s_date" value="${today()}"></div>
+          <div class="field"><label>结算日期（收款记账日）</label><input class="input" type="date" id="s_date" value="${today()}"></div>
+          ${alreadyAuth ? '' : `<div class="field"><label>授权起始日 <i class="req">*</i></label><input class="input" type="date" id="s_authStart" value="${today()}"></div>`}
           <div class="field"><label>${isShare ? '本次实际到账（元）' : '本次收款（元）'}</label><input class="input" type="number" inputmode="decimal" id="s_amount" value="" placeholder="留空不算结算，请填金额"></div>
           <div class="field"><label>备注</label><input class="input" id="s_note" placeholder="如：微信转账"></div>
         </div>
+        ${alreadyAuth ? '' : `<p class="note mt8">授权起始日默认今天；<b>补录以前发出去的授权</b>时，把它改成当时实际授权的那天，到期日按起始日＋${dev.authDays}天−1 推算，与结算日期互不影响。</p>`}
         <p class="hintline mt12" id="s_preview"></p>
         <div class="err-box mt8" id="s_err"></div>
         <div class="btn-row mt12">
@@ -435,16 +437,19 @@
              <button class="btn primary" id="s_ok">确认结算</button>`,
       onMount(m) {
         const amountEl = $('#s_amount', m);
+        const startEl = $('#s_authStart', m);
         const preview = () => {
           const dt = $('#s_date', m).value || today();
+          const as = (startEl && startEl.value) || dt;
           const rawAmt = amountEl ? String(amountEl.value).trim() : '';
           const amt = Math.max(0, Number(rawAmt) || 0);
           const receivedAfter = C.round2(dev.received + amt);
           const remAfter = isShare ? 0 : Math.max(0, C.round2(dev.totalAmount - receivedAfter));
-          const newEnd = C.authEndFrom(dt, dev.authDays);
+          const newEnd = C.authEndFrom(as, dev.authDays);
           let t = alreadyAuth
             ? `本次已授权，授权期不变：${C.fmtD(dev.authStart)} 至 ${C.fmtD(dev.authEnd)}（结算只记收款，不再重算）`
-            : `结算后授权：${dt} 至 ${newEnd}（重新计时，不叠加）`;
+            : `结算后授权：${as} 至 ${newEnd}（按授权起始日重新计时 ${dev.authDays} 天，不叠加）`;
+          if (!alreadyAuth && as !== today()) t += `｜补录：起始日非今天，到期日已按 ${as} 推算`;
           if (rawAmt === '') {
             t += isShare
               ? '｜请填写本次实际到账金额（确实为 0 请点下方"按 0 元结算"）'
@@ -457,6 +462,7 @@
         };
         if (amountEl) amountEl.addEventListener('input', preview);
         $('#s_date', m).addEventListener('change', preview);
+        if (startEl) startEl.addEventListener('change', preview);
         const full = $('#s_full', m);
         if (full) full.addEventListener('click', () => { amountEl.value = rem; preview(); });
         const zero = $('#s_zero', m);
@@ -466,6 +472,8 @@
         $('#s_ok', m).addEventListener('click', () => {
           const err = t => { const b = $('#s_err', m); b.textContent = t; b.classList.add('on'); };
           const dt = $('#s_date', m).value || today();
+          const as = (startEl && startEl.value) || dt;
+          if (!alreadyAuth && startEl && !startEl.value) return err('请填写授权起始日');
           if (amountEl && String(amountEl.value).trim() === '') {
             return err('请填写本次' + (isShare ? '实际到账' : '收款') + '金额；确实没收钱，请点"本期未收到（按 0 元结算）"');
           }
@@ -473,7 +481,7 @@
           if (amt < 0) return err('收款金额不能为负');
           if (!isShare && amt > rem) return err('本次收款不能超过待收余款 ' + money(rem));
           try {
-            C.settle(S.db, dev, { date: dt, amount: amt, note: $('#s_note', m).value });
+            C.settle(S.db, dev, { date: dt, authStart: as, amount: amt, note: $('#s_note', m).value });
           } catch (e) { return err(e.message); }
           C.saveDB(S.db);
           closeModal(); render();
@@ -494,6 +502,7 @@
   function openAuth(dev) {
     const rem = C.remaining(dev);
     const isShare = dev.mode === C.MODE.SHARE;
+    const nextStart = C.ds(C.addDays(C.parseD(dev.authEnd) || C.parseD(today()), 1));
     modal({
       title: '授权 · ' + (dev.customer || ''),
       body: `
@@ -506,26 +515,41 @@
           <div class="ir"><span>授权时长</span><span>${dev.authDays} 天（提前 ${dev.remindDays} 天提醒）</span></div>
         </div>
         <div class="form-grid mt12">
-          <div class="field"><label>授权日期</label><input class="input" type="date" id="a_date" value="${today()}"></div>
+          <div class="field"><label>授权起始日 <i class="req">*</i></label><input class="input" type="date" id="a_date" value="${today()}"></div>
           <div class="field"><label>备注（可选）</label><input class="input" id="a_note" placeholder="如：已打码，客户下周转款"></div>
         </div>
+        <div class="btn-row mt8">
+          <button class="btn sm soft" id="a_today">按今天起算</button>
+          <button class="btn sm soft" id="a_next">接上次到期（${esc(nextStart)}）</button>
+        </div>
         <p class="hintline mt12" id="a_preview"></p>
-        <p class="note mt8">只延授权、<b>不登记收款</b>：本次结算不算完成，余款会一直挂在"提醒 → 待收款"里。之后真正收到钱点"结算"<b>只登记收款，不会再重算授权期</b>（一个周期不会白给两次授权）。</p>
+        <div class="err-box mt8" id="a_err"></div>
+        <p class="note mt8">授权起始日默认今天；<b>补录以前发出去的授权</b>时改成当时实际授权的那天（连着的可以点"接上次到期"），授权期按 起始日＋${dev.authDays}天−1 推算。只延授权、<b>不登记收款</b>：本次结算不算完成，余款会一直挂在"提醒 → 待收款"里。之后真正收到钱点"结算"<b>只登记收款，不会再重算授权期</b>（一个周期不会白给两次授权）。</p>
       `,
       foot: `<button class="btn soft" data-close="1">取消</button>
              <button class="btn primary" id="a_ok">确认授权</button>`,
       onMount(m) {
+        const dateEl = $('#a_date', m);
         const preview = () => {
-          const dt = $('#a_date', m).value || today();
+          const dt = dateEl.value || today();
           const end = C.authEndFrom(dt, dev.authDays);
           let t = `授权后：${dt} 至 ${end}（重新计时 ${dev.authDays} 天，不叠加）`;
+          if (dt !== today()) t += `｜补录：到期日已按 ${dt} 推算`;
           if (!isShare && rem > 0) t += `｜待收 ${money(rem)} 仍保留，收到钱再点结算`;
           $('#a_preview', m).textContent = t;
         };
-        $('#a_date', m).addEventListener('change', preview);
+        dateEl.addEventListener('change', preview);
+        $('#a_today', m).addEventListener('click', () => { dateEl.value = today(); preview(); });
+        $('#a_next', m).addEventListener('click', () => { dateEl.value = nextStart; preview(); });
         preview();
         $('#a_ok', m).addEventListener('click', () => {
-          const dt = $('#a_date', m).value || today();
+          const errBox = $('#a_err', m);
+          if (!dateEl.value) {
+            errBox.textContent = '请填写授权起始日';
+            errBox.classList.add('on');
+            return;
+          }
+          const dt = dateEl.value;
           C.authorize(S.db, dev, { date: dt, note: $('#a_note', m).value });
           C.saveDB(S.db);
           closeModal(); render();
