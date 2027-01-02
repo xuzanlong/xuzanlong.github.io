@@ -93,6 +93,7 @@
       <div class="srow"><span class="k">总&nbsp;数&nbsp;量：</span><span class="v">${dev.qty} 件 ${piece}</span></div>
       <div class="srow"><span class="k">日&nbsp;&nbsp;&nbsp;&nbsp;期：</span><span class="v">${esc(C.fmtD(dev.shipDate))}</span></div>
       <div class="srow"><span class="k">送货地址：</span><span class="v">${esc(dev.carrier)}</span></div>
+      ${dev.note ? `<div class="srow"><span class="k">备&nbsp;&nbsp;&nbsp;&nbsp;注：</span><span class="v">${esc(dev.note)}</span></div>` : ''}
       <div class="icons">
         <div class="ic">${ICONS.fragile}<span>小心轻放</span></div>
         <div class="ic">${ICONS.up}<span>向　上</span></div>
@@ -202,7 +203,7 @@
         <div class="field"><label>出货日期 <i class="req">*</i></label><input class="input" type="date" id="f_shipDate" value="${esc(d.shipDate)}"></div>
         <div class="field"><label>出库单号 <i class="req">*</i></label><input class="input mono" id="f_orderNo" value="${esc(d.orderNo)}"></div>
         <div class="field span2"><label>客户名称 <i class="req">*</i></label><input class="input" id="f_customer" value="${esc(d.customer || '')}" placeholder="与出库单一致，不写简称"></div>
-        <div class="field"><label>联系人</label><input class="input" id="f_contact" value="${esc(d.contact || '')}"></div>
+        <div class="field"><label>联系人 <i class="req">*</i></label><input class="input" id="f_contact" value="${esc(d.contact || '')}"></div>
         <div class="field"><label>联系电话</label><input class="input" type="tel" id="f_phone" value="${esc(d.phone || '')}"></div>
         <div class="field"><label>机器名称 <i class="req">*</i></label><input class="input" id="f_machineName" value="${esc(d.machineName || '')}" placeholder="与型号铭牌一致"></div>
         <div class="field"><label>机器编号 <i class="req">*</i></label>
@@ -210,26 +211,28 @@
             ? `<input class="input mono" id="f_machineNo" value="${esc(d.machineNo)}">`
             : `<textarea class="input" id="f_machineNo" rows="1" style="min-height:44px;height:44px" placeholder="多台用换行或逗号分隔"></textarea>`}
         </div>
-        <div class="field"><label>目的地址（省 / 市）</label><input class="input" id="f_dest" value="${esc([d.destProvince, d.destCity].filter(Boolean).join(' '))}" placeholder="如：湖北 武汉"></div>
+        <div class="field"><label>目的地址（省 / 市） <i class="req">*</i></label><input class="input" id="f_dest" value="${esc([d.destProvince, d.destCity].filter(Boolean).join(' '))}" placeholder="如：湖北 武汉"></div>
         <div class="field"><label>详细地址</label><input class="input" id="f_destAddr" value="${esc(d.destAddr || '')}" placeholder="可只写到市"></div>
         <div class="field"><label>送货方式与承运 <i class="req">*</i></label><input class="input" id="f_carrier" value="${esc(d.carrier || '')}" placeholder="自送 / 客户自提 / 物流公司名"></div>
-        <div class="field"><label>出货人（选填）</label><input class="input" id="f_shipper" maxlength="20" value="${esc(d.shipper || lastShipper)}" placeholder="谁发的这台机器"></div>
+        <div class="field"><label>出货人 <i class="req">*</i></label><input class="input" id="f_shipper" maxlength="20" value="${esc(d.shipper || lastShipper)}" placeholder="谁发的这台机器"></div>
         <div class="field span2"><label>分成模式 <i class="req">*</i></label>
           <div class="seg" id="f_mode">
             <button type="button" data-v="${C.MODE.INST}" class="${d.mode !== C.MODE.SHARE ? 'on' : ''}">货款分期</button>
             <button type="button" data-v="${C.MODE.SHARE}" class="${d.mode === C.MODE.SHARE ? 'on' : ''}">合作分成</button>
           </div>
         </div>
-        <div class="field grp-inst"><label>设备总款（元）</label><input class="input" type="number" inputmode="decimal" id="f_total" value="${d.totalAmount != null ? d.totalAmount : ''}"></div>
-        <div class="field grp-inst"><label>首付款（元）</label><input class="input" type="number" inputmode="decimal" id="f_down" value="${d.downPayment != null ? d.downPayment : ''}" ${isEdit ? 'disabled' : ''}></div>
-        <div class="field"><label>收款比例（占营收 %）</label><input class="input" type="number" inputmode="decimal" id="f_collectRate" value="${d.collectRate || ''}" placeholder="合同约定，仅记录"></div>
-        <div class="field"><label>币值（本场地，选填）</label><input class="input" id="f_coinValue" maxlength="40" value="${esc(d.coinValue || '')}" placeholder="如：1币=1元 / 1000分"></div>
+        <div class="field grp-inst"><label>设备总款（元） <i class="req">*</i></label><input class="input" type="number" inputmode="decimal" id="f_total" value="${d.totalAmount != null ? d.totalAmount : ''}"></div>
+        <div class="field grp-inst"><label>首付款（元） <i class="req">*</i></label><input class="input" type="number" inputmode="decimal" id="f_down" value="${d.downPayment != null ? d.downPayment : ''}" ${isEdit ? 'disabled' : ''}></div>
+        <div class="field grp-share"><label>设备押金（元） <i class="req">*</i></label><input class="input" type="number" inputmode="decimal" id="f_deposit" value="${d.deposit != null ? d.deposit : ''}" placeholder="合作分成时收的押金"></div>
+        <div class="field"><label>收款比例（占营收 %） <i class="req">*</i></label><input class="input" type="number" inputmode="decimal" id="f_collectRate" value="${d.collectRate || ''}" placeholder="合同约定，仅记录"></div>
+        <div class="field"><label>币值（本场地） <i class="req" id="coinReq" style="display:none">*</i></label><input class="input" id="f_coinValue" maxlength="40" value="${esc(d.coinValue || '')}" placeholder="如：1币=1元 / 1000分"></div>
         <div class="field"><label>授权时长（天 1-30） <i class="req">*</i></label><input class="input" type="number" inputmode="numeric" min="1" max="30" id="f_authDays" value="${d.authDays || S.db.meta.defaultAuthDays}"></div>
-        <div class="field"><label>提醒周期（提前天数 1-10）</label><input class="input" type="number" inputmode="numeric" min="1" max="10" id="f_remindDays" value="${d.remindDays || S.db.meta.defaultRemindDays}"></div>
+        <div class="field"><label>提醒周期（提前天数 1-10） <i class="req">*</i></label><input class="input" type="number" inputmode="numeric" min="1" max="10" id="f_remindDays" value="${d.remindDays || S.db.meta.defaultRemindDays}"></div>
         <div class="field span2"><label>备注</label><textarea class="input" id="f_note" placeholder="只写影响履约的内容：赠品、改装、维保">${esc(d.note || '')}</textarea></div>
       </div>
       <p class="hintline mt12" id="f_preview"></p>
       <p class="note mt8">"收款比例"是合同约定的每期按营收百分比，只作记录：实际回款按"首付款 + 各期实际收款"累计，比例与实际不符时以实际收款为准。</p>
+      <p class="note mt8">合作分成的"设备押金"只作记录，不进累计实收、不冲抵任何款项；退场退押时按实际另行处理。</p>
       <p class="note mt8">授权时长既是设备可运行的天数，也是一个收款周期：到期要打码，打码就收这一期的钱。所以不再单独设"下次收款日"，收款节点跟着授权到期走。</p>
       <div class="err-box mt8" id="f_err"></div>
       ${isEdit ? `<p class="note mt12">已收金额 ${money(d.received)}、待收 ${money(C.remaining(d))} 只能通过"结算"变更，避免对不上账。</p>` : ''}
@@ -245,7 +248,13 @@
         const seg = $('#f_mode', m);
         const syncMode = () => {
           $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.v === mode));
-          $$('.grp-inst', m).forEach(el => el.style.display = mode === C.MODE.SHARE ? 'none' : '');
+          const isShare = mode === C.MODE.SHARE;
+          $$('.grp-inst', m).forEach(el => el.style.display = isShare ? 'none' : '');
+          $$('.grp-share', m).forEach(el => el.style.display = isShare ? '' : 'none');
+          const req = $('#coinReq', m);
+          if (req) req.style.display = isShare ? '' : 'none';
+          const cv = $('#f_coinValue', m);
+          if (cv) cv.placeholder = isShare ? '合作分成必填：如 1币=1元' : '选填：如 1币=1元 / 1000分';
         };
         seg.addEventListener('click', e => {
           const b = e.target.closest('button[data-v]');
@@ -307,8 +316,12 @@
             mode,
             totalAmount: Number(val('#f_total')) || 0,
             downPayment: Number(val('#f_down')) || 0,
+            downRaw: val('#f_down'),
+            deposit: Number(val('#f_deposit')) || 0,
+            depositRaw: val('#f_deposit'),
             shareRate: 0,
             collectRate: Number(val('#f_collectRate')) || 0,
+            collectRateRaw: val('#f_collectRate'),
             coinValue: val('#f_coinValue'),
             authDays: Number(val('#f_authDays')),
             remindDays: Number(val('#f_remindDays'))
@@ -316,11 +329,25 @@
           if (!form.customer) return err('请填写客户名称');
           if (!form.machineName) return err('请填写机器名称');
           if (!C.splitMachines(form.machineNo).length) return err('请填写机器编号');
+          if (!form.contact) return err('请填写联系人');
+          if (!form.destProvince && !form.destCity) return err('请填写目的地址（省 / 市）');
           if (!form.carrier) return err('请填写送货方式与承运');
+          if (!form.shipper) return err('请填写出货人');
           if (!(form.authDays >= 1 && form.authDays <= 30)) return err('授权时长只能填 1-30 天');
+          if (!form.remindDays) return err('请填写提醒周期（1-10 天）');
           if (!(form.remindDays >= 1 && form.remindDays <= 10)) return err('提醒周期只能填 1-10 天');
-          if (mode === C.MODE.INST && !isEdit && form.totalAmount <= 0) return err('货款分期必须填写设备总款');
-          if (mode === C.MODE.INST && form.downPayment > form.totalAmount) return err('首付款不能大于设备总款');
+          if (!form.collectRateRaw) return err('请填写收款比例（占营收 %）');
+          if (!(form.collectRate >= 0 && form.collectRate <= 100)) return err('收款比例只能填 0-100');
+          if (mode === C.MODE.INST) {
+            if (!isEdit && form.totalAmount <= 0) return err('货款分期必须填写设备总款');
+            if (isEdit && form.totalAmount < dev.received) return err('设备总款不能小于已收金额');
+            if (form.downRaw === '' && !isEdit) return err('请填写首付款（没有可填 0）');
+            if (form.downPayment > form.totalAmount) return err('首付款不能大于设备总款');
+          }
+          if (mode === C.MODE.SHARE) {
+            if (form.depositRaw === '') return err('请填写设备押金（没有可填 0）');
+            if (!form.coinValue) return err('合作分成必须填写币值（本场地）');
+          }
 
           if (isEdit) {
             if (form.machineNo !== dev.machineNo) {
@@ -328,8 +355,7 @@
               if (dup) return err('机器编号已存在，不能重复');
             }
             if (mode === C.MODE.INST && form.totalAmount < dev.received) return err('设备总款不能小于已收金额');
-            dev.shipDate = form.shipDate;
-            dev.orderNo = form.orderNo || dev.orderNo;
+            dev.shipDate = form.shipDate;            dev.orderNo = form.orderNo || dev.orderNo;
             dev.customer = form.customer;
             dev.contact = form.contact;
             dev.phone = form.phone;
@@ -343,6 +369,7 @@
             dev.note = form.note;
             dev.mode = mode;
             dev.totalAmount = mode === C.MODE.INST ? form.totalAmount : 0;
+            dev.deposit = mode === C.MODE.SHARE ? form.deposit : 0;
             dev.collectRate = form.collectRate;
             dev.coinValue = form.coinValue;
             dev.authDays = form.authDays;
@@ -583,7 +610,8 @@
           <div class="ir"><span>首付款</span><span>${money(dev.downPayment)}</span></div>
           <div class="ir"><span>已收金额</span><span>${money(dev.received)}</span></div>
           <div class="ir"><span>待收余款</span><span style="${rem > 0 ? 'color:#dc2626;font-weight:600' : 'color:#16a34a'}">${money(rem)}</span></div>` : `
-          <div class="ir"><span>累计实收</span><span>${money(dev.received)}</span></div>`}
+          <div class="ir"><span>累计实收</span><span>${money(dev.received)}</span></div>
+          ${dev.deposit > 0 ? `<div class="ir"><span>设备押金</span><span>${money(dev.deposit)}<span class="note">（仅记录，退场退还）</span></span></div>` : ''}`}
           <div class="ir"><span>授权起止</span><span>${esc(C.fmtD(dev.authStart))} 至 ${esc(C.fmtD(dev.authEnd))}</span></div>
           <div class="ir"><span>授权剩余</span><span>${leftTxt}（提前 ${dev.remindDays} 天提醒）</span></div>
           ${dev.mode === C.MODE.INST ? `<div class="ir"><span>本次结算</span><span>${dev.authOnlyPending
@@ -1171,7 +1199,7 @@
   }
 
   const LEDGER_HEADERS = ['出库单号', '出货日期', '客户名称', '联系人', '联系电话', '机器名称', '机器编号', '币值', '数量（件）', '件号',
-    '目的地址（省）', '目的地址（市）', '详细地址', '送货方式与承运', '出货人', '分成模式', '设备总款', '首付款', '已收金额', '待收余款',
+    '目的地址（省）', '目的地址（市）', '详细地址', '送货方式与承运', '出货人', '分成模式', '设备总款', '首付款', '设备押金', '已收金额', '待收余款',
     '收款比例（%）', '授权时长（天）', '授权起始日', '授权到期日', '提醒周期（天）', '下次提醒日', '状态',
     '本次结算', '最近授权日', '计算器寄出日期', '备注'];
 
@@ -1179,7 +1207,7 @@
     const rem = C.remaining(d);
     return [d.orderNo, d.shipDate, d.customer, d.contact, d.phone, d.machineName, d.machineNo, d.coinValue || '', d.qty, d.pieceIndex,
       d.destProvince, d.destCity, d.destAddr, d.carrier, d.shipper || '', d.mode, d.mode === C.MODE.INST ? d.totalAmount : '',
-      d.mode === C.MODE.INST ? d.downPayment : '', d.received, d.mode === C.MODE.INST ? rem : '',
+      d.mode === C.MODE.INST ? d.downPayment : '', d.mode === C.MODE.SHARE ? (d.deposit || 0) : '', d.received, d.mode === C.MODE.INST ? rem : '',
       d.collectRate || '', d.authDays, d.authStart, d.authEnd, d.remindDays, C.remindDate(d),
       C.statusOf(d),
       d.authOnlyPending ? '已授权未收款' : (d.mode === C.MODE.INST ? (rem > 0 ? '未完成' : '已完成') : ''),
@@ -1277,7 +1305,7 @@
             destProvince: get(r, '目的地址（省）'), destCity: get(r, '目的地址（市）'), destAddr: get(r, '详细地址'),
             carrier: get(r, '送货方式与承运'), shipper: get(r, '出货人'), note: get(r, '备注'),
             mode: get(r, '分成模式') === C.MODE.SHARE ? C.MODE.SHARE : C.MODE.INST,
-            totalAmount: num(r, '设备总款'), downPayment: num(r, '首付款'),
+            totalAmount: num(r, '设备总款'), downPayment: num(r, '首付款'), deposit: num(r, '设备押金'),
             collectRate: num(r, '收款比例（%）') || num(r, '分成比例（%）'), authDays,
             authStart: (get(r, '授权起始日') || shipDate).replace(/[./]/g, '-').slice(0, 10),
             authEnd: (get(r, '授权到期日') || '').replace(/[./]/g, '-').slice(0, 10),

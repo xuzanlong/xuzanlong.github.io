@@ -126,6 +126,8 @@
       d.coinValue = String(d.coinValue == null ? '' : d.coinValue).trim().slice(0, 40);
       // 出货人：谁发的这台机器，非必填、只作记录（也用于台账筛选）
       d.shipper = String(d.shipper == null ? '' : d.shipper).trim().slice(0, 20);
+      // 设备押金：仅合作分成模式使用，只作记录，不参与待收/实收计算
+      d.deposit = Number(d.deposit) || 0;
       // 授权时长单位为「天」，1~30 天；老数据按原到期日反推等价天数，保证到期日不变
       if (d.authDays == null || !(Number(d.authDays) > 0)) {
         const span = d.authStart && d.authEnd ? daysBetween(d.authStart, d.authEnd) : null;
@@ -430,6 +432,7 @@
         collectRate: Number(form.collectRate != null ? form.collectRate : form.shareRate) || 0,
         coinValue: String(form.coinValue == null ? '' : form.coinValue).trim().slice(0, 40),
         shipper: String(form.shipper == null ? '' : form.shipper).trim().slice(0, 20),
+        deposit: isShare ? (Number(form.deposit) || 0) : 0,
         received: isShare ? 0 : downPart,
         authDays,
         authStart: shipDate,
