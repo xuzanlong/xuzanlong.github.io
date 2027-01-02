@@ -1434,7 +1434,10 @@
   async function cloudUp() {
     if (!C.Cloud.enabled()) { toast('请先填写 Supabase 项目地址，或自建接口地址'); return; }    toast('正在上传…');
     try {
-      await C.Cloud.push(S.db);
+      const out = await C.Cloud.push(S.db);
+      // 手动上传后对齐自动同步基线，避免下一次打开页面又判断“本机有改动”重传一遍
+      const last = C.Cloud.lastSync() || {};
+      if (window.YHAutoSync && YHAutoSync.markSynced) YHAutoSync.markSynced((S.db.meta && S.db.meta.updatedAt) || '', last.cloudSavedAt || (out && out.savedAt) || '');
       toast('已上传到云端');
       render();
     } catch (e) { toast('上传失败：' + e.message); }
@@ -1444,8 +1447,13 @@
     if (!C.Cloud.enabled()) { toast('请先填写 Supabase 项目地址，或自建接口地址'); return; }
     try {
       const db = await C.Cloud.pull();
+      // 记下这次下载到的云端版本时间：覆盖本机后要把自动同步基线对齐到它
+      const pulledCloudAt = (C.Cloud.lastSync() || {}).cloudSavedAt || '';
       confirmBox('用云端数据覆盖本机？', `云端共 ${db.devices.length} 台设备、${db.payments.length} 条收款记录。<br>覆盖前本机数据会先留一版快照，可在"设置 → 本地快照"里退回。`, '覆盖本机', true, () => {
         S.db = db; C.saveDB(S.db);
+        // 关键：手动下载等于“本来就和云端一致”，对齐基线并取消排队的自动上传，
+        // 否则 10 秒后会把刚下载的这份原样推回云端（同事同时上传时还会整份覆盖掉对方）。
+        if (window.YHAutoSync && YHAutoSync.markSynced) YHAutoSync.markSynced((S.db.meta && S.db.meta.updatedAt) || '', pulledCloudAt);
         render(); toast('已从云端更新');
       });
     } catch (e) { toast('下载失败：' + e.message); }

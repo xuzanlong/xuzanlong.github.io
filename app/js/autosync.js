@@ -191,6 +191,19 @@
     document.body.appendChild(bar);
   }
 
+  /* ---------- 手动同步后对齐基线（避免把刚下载的版本又推回去） ---------- */
+  /**
+   * 手动「下载云端数据」或「上传本机数据」成功后调用：
+   * - 取消已经在排队中的自动上传
+   * - 把 lastSeenRaw 与基线（localAt / cloudAt）对齐到这一刻的两份数据
+   * 效果：手动下载后不会紧接着自动回传；下次只有本机真的改了数据才上传。
+   */
+  function markSynced(localAt, cloudAt) {
+    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
+    lastSeenRaw = rawLocal();
+    saveBaseline(localAt || '', cloudAt || '');
+  }
+
   /* ---------- 启动检查 ---------- */
   async function bootstrap() {
     if (off()) return;
@@ -264,11 +277,12 @@
   else init();
 
   window.YHAutoSync = {
-    version: '1.0',
+    version: '1.1',
     pushNow,
     schedule,
     check: bootstrap,
     baseline,
+    markSynced,
     _flash: flash
   };
 })();
