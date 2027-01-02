@@ -93,9 +93,6 @@
       <div class="srow"><span class="k">总&nbsp;数&nbsp;量：</span><span class="v">${dev.qty} 件 ${piece}</span></div>
       <div class="srow"><span class="k">日&nbsp;&nbsp;&nbsp;&nbsp;期：</span><span class="v">${esc(C.fmtD(dev.shipDate))}</span></div>
       <div class="srow"><span class="k">送货地址：</span><span class="v">${esc(dev.carrier)}</span></div>
-      <div class="srow"><span class="k">授权到期：</span><span class="v">${esc(C.fmtD(dev.authEnd))}</span></div>
-      ${dev.coinValue ? `<div class="srow"><span class="k">币&nbsp;&nbsp;&nbsp;&nbsp;值：</span><span class="v">${esc(dev.coinValue)}</span></div>` : ''}
-      ${dev.note ? `<div class="srow"><span class="k">备&nbsp;&nbsp;&nbsp;&nbsp;注：</span><span class="v">${esc(dev.note)}</span></div>` : ''}
       <div class="icons">
         <div class="ic">${ICONS.fragile}<span>小心轻放</span></div>
         <div class="ic">${ICONS.up}<span>向　上</span></div>
@@ -187,8 +184,15 @@
   }
 
   // ---------------- 建档 / 编辑表单 ----------------
+  function lastShipperName() {
+    const list = (S.db.devices || []).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const hit = list.find(x => String(x.shipper || '').trim());
+    return hit ? hit.shipper : '';
+  }
+
   function openForm(dev) {
     const isEdit = !!dev;
+    const lastShipper = lastShipperName();
     const d = dev || {
       shipDate: today(), orderNo: C.nextOrderNo(S.db, today()),
       mode: C.MODE.INST, authDays: S.db.meta.defaultAuthDays, remindDays: S.db.meta.defaultRemindDays
@@ -209,6 +213,7 @@
         <div class="field"><label>目的地址（省 / 市）</label><input class="input" id="f_dest" value="${esc([d.destProvince, d.destCity].filter(Boolean).join(' '))}" placeholder="如：湖北 武汉"></div>
         <div class="field"><label>详细地址</label><input class="input" id="f_destAddr" value="${esc(d.destAddr || '')}" placeholder="可只写到市"></div>
         <div class="field"><label>送货方式与承运 <i class="req">*</i></label><input class="input" id="f_carrier" value="${esc(d.carrier || '')}" placeholder="自送 / 客户自提 / 物流公司名"></div>
+        <div class="field"><label>出货人（选填）</label><input class="input" id="f_shipper" maxlength="20" value="${esc(d.shipper || lastShipper)}" placeholder="谁发的这台机器"></div>
         <div class="field span2"><label>分成模式 <i class="req">*</i></label>
           <div class="seg" id="f_mode">
             <button type="button" data-v="${C.MODE.INST}" class="${d.mode !== C.MODE.SHARE ? 'on' : ''}">货款分期</button>
@@ -297,6 +302,7 @@
             destCity: destParts.slice(1).join(' ') || '',
             destAddr: val('#f_destAddr'),
             carrier: val('#f_carrier'),
+            shipper: val('#f_shipper'),
             note: val('#f_note'),
             mode,
             totalAmount: Number(val('#f_total')) || 0,
@@ -333,6 +339,7 @@
             dev.destCity = form.destCity;
             dev.destAddr = form.destAddr;
             dev.carrier = form.carrier;
+            dev.shipper = form.shipper;
             dev.note = form.note;
             dev.mode = mode;
             dev.totalAmount = mode === C.MODE.INST ? form.totalAmount : 0;
@@ -563,6 +570,7 @@
         <div class="info-list mt12">
           <div class="ir"><span>出库单号</span><span class="mono">${esc(dev.orderNo)}</span></div>
           <div class="ir"><span>出货日期</span><span>${esc(C.fmtD(dev.shipDate))}</span></div>
+          ${dev.shipper ? `<div class="ir"><span>出货人</span><span>${esc(dev.shipper)}</span></div>` : ''}
           ${dev.qty > 1 ? `<div class="ir"><span>件数</span><span>共 ${dev.qty} 件，第 ${dev.pieceIndex} 件</span></div>` : ''}
           <div class="ir"><span>联系人</span><span>${esc(dev.contact || '—')} ${esc(dev.phone || '')}</span></div>
           <div class="ir"><span>目的地址</span><span>${esc([dev.destProvince, dev.destCity, dev.destAddr].filter(Boolean).join(' ') || '—')}</span></div>
@@ -721,6 +729,7 @@
         <div class="row-meta">
           <span>${esc(dev.machineName)} · <span class="mono">${esc(dev.machineNo)}</span></span>
           <span>${esc(C.fmtD(dev.shipDate))}</span>
+          ${dev.shipper ? `<span>出货人 ${esc(dev.shipper)}</span>` : ''}
           ${leftTxt ? `<span>${leftTxt}</span>` : ''}
         </div>
       </div>
@@ -740,13 +749,13 @@
     const chips = ['全部', '待收款', '待寄授权计算器', '已结清'];
     const liveCount = S.db.devices.filter(d => !d.returned).length;
     const retCount = S.db.devices.filter(d => d.returned).length;
-    const activeAdv = ['machineName', 'machineNo', 'customer', 'dateFrom', 'dateTo', 'mode', 'payState'].filter(k => q[k] && q[k] !== '全部').length;
+    const activeAdv = ['machineName', 'machineNo', 'customer', 'shipper', 'dateFrom', 'dateTo', 'mode', 'payState'].filter(k => q[k] && q[k] !== '全部').length;
 
     return `
       <div class="toolbar">
         <label class="search">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="ledgerSearch" placeholder="搜客户 / 机器名称 / 编号 / 单号" value="${esc(q.keyword)}">
+          <input id="ledgerSearch" placeholder="搜客户 / 机器 / 编号 / 单号 / 出货人" value="${esc(q.keyword)}">
         </label>
         <button class="btn" data-act="filter">筛选${activeAdv ? ' ·' + activeAdv : ''}</button>
       </div>
@@ -774,6 +783,7 @@
   function openFilter() {
     const q = S.ledger;
     const names = Array.from(new Set(S.db.devices.map(d => d.machineName).filter(Boolean)));
+    const shippers = Array.from(new Set(S.db.devices.map(d => String(d.shipper || '').trim()).filter(Boolean))).sort();
     modal({
       title: '筛选查询',
       body: `
@@ -784,6 +794,10 @@
             </select></div>
           <div class="field"><label>机器编号</label><input class="input" id="q_machineNo" value="${esc(q.machineNo)}" placeholder="可只输入片段"></div>
           <div class="field"><label>客户名</label><input class="input" id="q_customer" value="${esc(q.customer)}" placeholder="可只输入片段"></div>
+          <div class="field"><label>出货人</label>
+            <select class="input" id="q_shipper"><option value="">全部</option>
+              ${shippers.map(n => `<option value="${esc(n)}" ${q.shipper === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+            </select></div>
           <div class="field"><label>出货日期（从）</label><input class="input" type="date" id="q_dateFrom" value="${esc(q.dateFrom)}"></div>
           <div class="field"><label>出货日期（至）</label><input class="input" type="date" id="q_dateTo" value="${esc(q.dateTo)}"></div>
           <div class="field"><label>分成模式</label>
@@ -807,6 +821,7 @@
             machineName: $('#q_machineName', m).value,
             machineNo: $('#q_machineNo', m).value.trim(),
             customer: $('#q_customer', m).value.trim(),
+            shipper: $('#q_shipper', m).value,
             dateFrom: $('#q_dateFrom', m).value,
             dateTo: $('#q_dateTo', m).value,
             mode: $('#q_mode', m).value,
@@ -815,7 +830,7 @@
           closeModal(); render();
         });
         $('#q_reset', m).addEventListener('click', () => {
-          Object.assign(S.ledger, { machineName: '', machineNo: '', customer: '', dateFrom: '', dateTo: '', mode: '', payState: '全部' });
+          Object.assign(S.ledger, { machineName: '', machineNo: '', customer: '', shipper: '', dateFrom: '', dateTo: '', mode: '', payState: '全部' });
           closeModal(); render();
         });
       }
@@ -1156,14 +1171,14 @@
   }
 
   const LEDGER_HEADERS = ['出库单号', '出货日期', '客户名称', '联系人', '联系电话', '机器名称', '机器编号', '币值', '数量（件）', '件号',
-    '目的地址（省）', '目的地址（市）', '详细地址', '送货方式与承运', '分成模式', '设备总款', '首付款', '已收金额', '待收余款',
+    '目的地址（省）', '目的地址（市）', '详细地址', '送货方式与承运', '出货人', '分成模式', '设备总款', '首付款', '已收金额', '待收余款',
     '收款比例（%）', '授权时长（天）', '授权起始日', '授权到期日', '提醒周期（天）', '下次提醒日', '状态',
     '本次结算', '最近授权日', '计算器寄出日期', '备注'];
 
   function ledgerRow(d) {
     const rem = C.remaining(d);
     return [d.orderNo, d.shipDate, d.customer, d.contact, d.phone, d.machineName, d.machineNo, d.coinValue || '', d.qty, d.pieceIndex,
-      d.destProvince, d.destCity, d.destAddr, d.carrier, d.mode, d.mode === C.MODE.INST ? d.totalAmount : '',
+      d.destProvince, d.destCity, d.destAddr, d.carrier, d.shipper || '', d.mode, d.mode === C.MODE.INST ? d.totalAmount : '',
       d.mode === C.MODE.INST ? d.downPayment : '', d.received, d.mode === C.MODE.INST ? rem : '',
       d.collectRate || '', d.authDays, d.authStart, d.authEnd, d.remindDays, C.remindDate(d),
       C.statusOf(d),
@@ -1260,7 +1275,7 @@
             shipDate, customer: get(r, '客户名称'), contact: get(r, '联系人'), phone: get(r, '联系电话'),
             machineName: get(r, '机器名称'), machineNo, coinValue: get(r, '币值'), qty: num(r, '数量（件）') || 1, pieceIndex: num(r, '件号') || 1,
             destProvince: get(r, '目的地址（省）'), destCity: get(r, '目的地址（市）'), destAddr: get(r, '详细地址'),
-            carrier: get(r, '送货方式与承运'), note: get(r, '备注'),
+            carrier: get(r, '送货方式与承运'), shipper: get(r, '出货人'), note: get(r, '备注'),
             mode: get(r, '分成模式') === C.MODE.SHARE ? C.MODE.SHARE : C.MODE.INST,
             totalAmount: num(r, '设备总款'), downPayment: num(r, '首付款'),
             collectRate: num(r, '收款比例（%）') || num(r, '分成比例（%）'), authDays,

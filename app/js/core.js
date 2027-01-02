@@ -124,6 +124,8 @@
       d.collectRate = Number(d.collectRate != null ? d.collectRate : d.shareRate) || 0;
       // 币值：出厂记录时确认的「本场地币值」，非必填、自由填写，只作记录
       d.coinValue = String(d.coinValue == null ? '' : d.coinValue).trim().slice(0, 40);
+      // 出货人：谁发的这台机器，非必填、只作记录（也用于台账筛选）
+      d.shipper = String(d.shipper == null ? '' : d.shipper).trim().slice(0, 20);
       // 授权时长单位为「天」，1~30 天；老数据按原到期日反推等价天数，保证到期日不变
       if (d.authDays == null || !(Number(d.authDays) > 0)) {
         const span = d.authStart && d.authEnd ? daysBetween(d.authStart, d.authEnd) : null;
@@ -427,6 +429,7 @@
         downPayment: downPart,
         collectRate: Number(form.collectRate != null ? form.collectRate : form.shareRate) || 0,
         coinValue: String(form.coinValue == null ? '' : form.coinValue).trim().slice(0, 40),
+        shipper: String(form.shipper == null ? '' : form.shipper).trim().slice(0, 20),
         received: isShare ? 0 : downPart,
         authDays,
         authStart: shipDate,
@@ -625,6 +628,7 @@
       if (q.machineName && dev.machineName !== q.machineName) return false;
       if (q.machineNo && String(dev.machineNo).toLowerCase().indexOf(String(q.machineNo).toLowerCase()) < 0) return false;
       if (q.customer && String(dev.customer).toLowerCase().indexOf(String(q.customer).toLowerCase()) < 0) return false;
+      if (q.shipper && String(dev.shipper || '').toLowerCase().indexOf(String(q.shipper).toLowerCase()) < 0) return false;
       if (from && dev.shipDate < from) return false;
       if (to && dev.shipDate > to) return false;
       if (q.mode && q.mode !== '全部' && dev.mode !== q.mode) return false;
@@ -635,7 +639,7 @@
         if (q.payState === '未收齐' && rem <= 0) return false;
       }
       if (kw) {
-        const hay = [dev.customer, dev.machineName, dev.machineNo, dev.orderNo, dev.contact, dev.phone, dev.carrier, dev.note]
+        const hay = [dev.customer, dev.machineName, dev.machineNo, dev.orderNo, dev.contact, dev.phone, dev.carrier, dev.note, dev.shipper]
           .join(' ').toLowerCase();
         if (hay.indexOf(kw) < 0) return false;
       }
